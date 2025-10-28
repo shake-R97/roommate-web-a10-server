@@ -1,6 +1,6 @@
 const express = require('express');
 const cors = require('cors');
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 require('dotenv').config();
 const app = express();
 const port = process.env.PORT || 3000;
@@ -23,6 +23,38 @@ async function run() {
     try {
         // Connect the client to the server	(optional starting in v4.7)
         await client.connect();
+
+        const roomMatesPostCollection = client.db('roommateDB').collection('roommates');
+
+        app.get('/all-roommates', async(req , res)=> {
+            const cursor = roomMatesPostCollection.find();
+            const result = await cursor.toArray();
+            res.send(result);
+        })
+
+        app.get('/single-mate/:id', async(req , res )=> {
+            const id = req.params.id;
+            const query = {_id: new ObjectId(id)};
+            const result = await roomMatesPostCollection.findOne(query);
+            res.send(result);
+        })
+
+        app.get('/sorted-roommates', async(req , res)=> {
+            const sort = {name: 1};
+            const limitNum = 6;
+            const cursor = roomMatesPostCollection.find({availability : 'Available.'}).sort(sort).limit(limitNum);
+            const result = await cursor.toArray();
+            res.send(result);
+        })
+
+
+        app.post('/roommates', async(req , res)=>{
+            const newRoomMate = req.body;
+            const result = await roomMatesPostCollection.insertOne(newRoomMate);
+            res.send(result);
+        })
+
+
         // Send a ping to confirm a successful connection
         await client.db("admin").command({ ping: 1 });
         console.log("Pinged your deployment. You successfully connected to MongoDB!");
