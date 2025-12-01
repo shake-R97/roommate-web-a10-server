@@ -1,105 +1,112 @@
 const express = require('express');
 const cors = require('cors');
-const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
+const { MongoClient, ObjectId, ServerApiVersion } = require('mongodb');
 require('dotenv').config();
-const app = express();
-const port = process.env.PORT || 3000;
 
+const app = express();
 app.use(cors());
 app.use(express.json());
 
 
 
-const uri = `mongodb+srv://${process.env.ROOMMATE_ADMIN}:${process.env.ADMIN_PASS}@gerund-server-1.t1uapv6.mongodb.net/?retryWrites=true&w=majority&appName=Gerund-Server-1`;
-// Create a MongoClient with a MongoClientOptions object to set the Stable API version
-const client = new MongoClient(uri, {
-    serverApi: {
-        version: ServerApiVersion.v1,
-        strict: true,
-        deprecationErrors: true,
+let client;
+let clientPromise;
+
+if (!global._mongoClientPromise) {
+    const uri = `mongodb+srv://${process.env.ROOMMATE_ADMIN}:${process.env.ADMIN_PASS}@gerund-server-1.t1uapv6.mongodb.net/?retryWrites=true&w=majority&appName=Gerund-Server-1`;
+
+    client = new MongoClient(uri, {
+        serverApi: {
+            version: ServerApiVersion.v1,
+            strict: true,
+            deprecationErrors: true,
+        }
+    });
+
+    global._mongoClientPromise = client.connect(); 
+}
+
+clientPromise = global._mongoClientPromise;
+
+
+
+app.get('/all-roommates', async (req, res) => {
+    try {
+        const client = await clientPromise;
+        const collection = client.db('roommateDB').collection('roommates');
+        const result = await collection.find().toArray();
+        res.send(result);
+    } catch (err) {
+        res.status(500).send({ error: err.message });
     }
 });
-async function run() {
+
+app.get('/single-mate/:id', async (req, res) => {
     try {
-        // Connect the client to the server	(optional starting in v4.7)
-        await client.connect();
-
-        const roomMatesPostCollection = client.db('roommateDB').collection('roommates');
-        const roomMateUserCollection = client.db('roommateDB').collection('users');
-
-        app.get('/all-roommates', async(req , res)=> {
-            const cursor = roomMatesPostCollection.find();
-            const result = await cursor.toArray();
-            res.send(result);
-        })
-
-        app.get('/single-mate/:id', async(req , res )=> {
-            const id = req.params.id;
-            const query = {_id: new ObjectId(id)};
-            const result = await roomMatesPostCollection.findOne(query);
-            res.send(result);
-        })
-
-        app.get('/sorted-roommates', async(req , res)=> {
-            const sort = {name: 1};
-            const limitNum = 6;
-            const cursor = roomMatesPostCollection.find({availability : 'Available.'}).sort(sort).limit(limitNum);
-            const result = await cursor.toArray();
-            res.send(result);
-        })
-
-
-        app.post('/roommates', async(req , res)=>{
-            const newRoomMate = req.body;
-            const result = await roomMatesPostCollection.insertOne(newRoomMate);
-            res.send(result);
-        })
-
-
-        app.put('/update-post/:id' , async(req , res )=>{
-            const id = req.params.id;
-            const filter = {_id : new ObjectId(id)};
-            const updatedPost = req.body;
-            const updatedDoc = {
-                $set: updatedPost
-            }
-            const result = await roomMatesPostCollection.updateOne(filter , updatedDoc);
-            res.send(result);
-        })
-
-
-        app.delete('/deletePost/:id', async(req , res)=>{
-            const id = req.params.id;
-            const query = {_id: new ObjectId(id)};
-            const result = await roomMatesPostCollection.deleteOne(query);
-            res.send(result);
-        })
-
-
-        // roommate user info related api
-
-        app.post('/users', async(req , res)=> {
-            const userinfo = req.body;
-            const result = await roomMateUserCollection.insertOne(userinfo);
-            res.send(result);
-        })
-
-
-        // Send a ping to confirm a successful connection
-        await client.db("admin").command({ ping: 1 });
-        console.log("Pinged your deployment. You successfully connected to MongoDB!");
-    } finally {
-        // // Ensures that the client will close when you finish/error
-        // await client.close();
+        const client = await clientPromise;
+        const collection = client.db('roommateDB').collection('roommates');
+        const result = await collection.findOne({ _id: new ObjectId(req.params.id) });
+        res.send(result);
+    } catch (err) {
+        res.status(500).send({ error: err.message });
     }
-}
-run().catch(console.dir);
+});
+
+app.get('/sorted-roommates', async (req, res) => {
+    try {
+        const client = await clientPromise;
+        const collection = client.db('roommateDB').collection('roommates');
+        const result = await collection
+            .find({ availability: 'Available.' })
+            .sort({ name: 1 })
+            .limit(6)
+            .toArray();
+        res.send(result);
+    } catch (err) {
+        res.status(500).send({ error: err.message });
+    }
+});
+
+app.post('/roommates', async (req, res) => {
+    try {
+        const client = await clientPromise;
+        const collection = client.db('roommateDB').collection('roommates');
+        const result = await collection.insertOne(req.body);
+        res.send(result);
+    } catch (err) {
+        res.status(500).send({ error: err.message });
+    }
+});
+
+app.put('/update-post/:id', async (req, res) => {
+    try {
+        const client = await clientPromise;
+        const collection = client.db('roommateDB').collection('roommates');
+        const result = await collection.updateOne(
+            { _id: new ObjectId(req.params.id) },
+            { $set: req.body }
+        );
+        res.send(result);
+    } catch (err) {
+        res.status(500).send({ error: err.message });
+    }
+});
+
+app.delete('/deletePost/:id', async (req, res) => {
+    try {
+        const client = await clientPromise;
+        const collection = client.db('roommateDB').collection('roommates');
+        const result = await collection.deleteOne({ _id: new ObjectId(req.params.id) });
+        res.send(result);
+    } catch (err) {
+        res.status(500).send({ error: err.message });
+    }
+});
 
 
 app.get('/', (req, res) => {
-    res.send('Homies Are waiting from (server)')
-})
+    res.send('Homies Are Waiting (Server Live)');
+});
 
-app.listen(port, () => {
-    console.log(`Server Running On port:, ${port}`)
-})
+
+module.exports = app;
