@@ -25,6 +25,7 @@ async function run() {
         await client.connect();
 
         const roomMatesPostCollection = client.db('roommateDB').collection('roommates');
+        const roomMateUserCollection = client.db('roommateDB').collection('users');
 
         app.get('/all-roommates', async(req , res)=> {
             const cursor = roomMatesPostCollection.find();
@@ -51,6 +52,35 @@ async function run() {
         app.post('/roommates', async(req , res)=>{
             const newRoomMate = req.body;
             const result = await roomMatesPostCollection.insertOne(newRoomMate);
+            res.send(result);
+        })
+
+
+        app.put('/update-post/:id' , async(req , res )=>{
+            const id = req.params.id;
+            const filter = {_id : new ObjectId(id)};
+            const updatedPost = req.body;
+            const updatedDoc = {
+                $set: updatedPost
+            }
+            const result = await roomMatesPostCollection.updateOne(filter , updatedDoc);
+            res.send(result);
+        })
+
+
+        app.delete('/deletePost/:id', async(req , res)=>{
+            const id = req.params.id;
+            const query = {_id: new ObjectId(id)};
+            const result = await roomMatesPostCollection.deleteOne(query);
+            res.send(result);
+        })
+
+
+        // roommate user info related api
+
+        app.post('/users', async(req , res)=> {
+            const userinfo = req.body;
+            const result = await roomMateUserCollection.insertOne(userinfo);
             res.send(result);
         })
 
